@@ -249,7 +249,14 @@ struct CustomizationFileTransaction {
             }
         } catch {
             var recovered = true
-            for path in written.reversed() { do { try write(before[path]!, to: path) } catch { recovered = false } }
+            for path in written.reversed() {
+                do {
+                    let actual = try current(path)
+                    if actual == before[path] { continue }
+                    guard actual == changes[path] else { recovered = false; continue }
+                    try write(before[path]!, to: path)
+                } catch { recovered = false }
+            }
             if !recovered { throw CustomizationFailure("Some files could not be restored. The backup has been kept.") }
             throw error
         }
