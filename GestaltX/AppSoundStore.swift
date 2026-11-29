@@ -95,7 +95,7 @@ actor AppSoundStore {
                                      // The app (or a previous edit) may legitimately have
                                      // changed the current bytes; the saved original is still
                                      // the thing the user asked to put back.
-                                     canRestore: saved != nil || ledger(app.id).contains(entry.path))
+                                     canRestore: saved != nil || (entry.group == nil && ledger(app.id).contains(entry.path)))
         }
     }
     func prepare(_ url: URL, selection: AppSoundSelection) throws -> Data {
@@ -114,6 +114,7 @@ actor AppSoundStore {
     /// Same-name overrides created by GestaltX have no original bytes. The
     /// sibling `.bak` marker is the primary record; this small ledger is a
     /// fallback if an app update or container migration drops that marker.
+    /// These overrides belong to the app's data container, not its App Groups.
     private func ledger(_ app: String) -> Set<String> {
         let url = storage.appendingPathComponent(app, isDirectory: true).appendingPathComponent("named-overrides.plist")
         guard let data = try? Data(contentsOf: url),
@@ -172,7 +173,7 @@ actor AppSoundStore {
         try access(app, group: selection.entry.group) { container, directory in
             let path = selection.entry.path, current = try directory.read(path)
             let saved = try? directory.original(path, app: app.id)
-            if saved == nil, ledger(app.id).contains(path) {
+            if saved == nil, selection.entry.group == nil, ledger(app.id).contains(path) {
                 // The marker was lost, but GestaltX created this same-name
                 // override and knows the original state was "absent".
                 try directory.removeAddedSound(path, expected: current)
@@ -185,7 +186,7 @@ actor AppSoundStore {
             }
             if saved.originallyAbsent { try directory.removeAddedSound(path, expected: current) }
             else if current.data != saved.data { try directory.replace(path, expected: current, data: saved.data, mode: saved.mode, protection: saved.protection) }
-            markLedger(app.id, path: path, present: false)
+            if selection.entry.group == nil { markLedger(app.id, path: path, present: false) }
             log("[Audio] original restored \(app.id)/\(path)")
         }
     }
