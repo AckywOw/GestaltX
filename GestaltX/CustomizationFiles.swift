@@ -54,7 +54,8 @@ enum CustomizationFiles {
         }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        guard let data = try handle.read(upToCount: maximumFile + 1), data.count == size else {
+        let data = try handle.read(upToCount: maximumFile + 1) ?? Data()
+        guard data.count == size else {
             throw CustomizationFailure("The files changed. Read again before applying.")
         }
         return data
