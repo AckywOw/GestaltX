@@ -16,6 +16,8 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 
 mod session;
+#[cfg(any(feature = "device", test))]
+mod syslog_lines;
 #[cfg(feature = "device")]
 mod device;
 
