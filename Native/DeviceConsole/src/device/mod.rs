@@ -578,7 +578,7 @@ pub fn run_syslog(
             };
 
             let mut buf = vec![0u8; 4096];
-            let mut line_buf: Vec<u8> = Vec::new();
+            let mut lines = crate::syslog_lines::SyslogLines::default();
             loop {
                 let n = tokio::select! {
                     read = stream.read(&mut buf) => match read {
@@ -588,24 +588,14 @@ pub fn run_syslog(
                     },
                     _ = token.cancelled() => break,
                 };
-                for &b in &buf[..n] {
-                    if b == b'\n' || b == 0 {
-                        if !line_buf.is_empty() {
-                            let line = String::from_utf8_lossy(&line_buf).replace('\0', " ");
-                            line_buf.clear();
-                            if let Some(cb) = cbs.cb {
-                                if let Ok(c) = CString::new(line) {
-                                    cb(cbs.ctx, c.as_ptr());
-                                }
-                            }
-                        }
-                    } else if b != b'\r' {
-                        line_buf.push(b);
-                        if line_buf.len() > 65536 {
-                            line_buf.clear(); // over-length record: drop, don't flush a truncation
+                lines.push(&buf[..n], |line| {
+                    if let Some(cb) = cbs.cb {
+                        let line = String::from_utf8_lossy(line).replace('\0', " ");
+                        if let Ok(c) = CString::new(line) {
+                            cb(cbs.ctx, c.as_ptr());
                         }
                     }
-                }
+                });
             }
             Ok::<(), String>(())
         })
